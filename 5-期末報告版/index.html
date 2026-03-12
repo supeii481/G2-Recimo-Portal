@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recimo</title>
+    <link rel="icon" href="Recimo-logo-R-black.svg" type="image/svg+xml">
+    <style>
+        /* 基礎設定 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #1a1a1a;
+            /* 備用背景色 */
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            font-family: "PingFang TC", "Microsoft JhengHei", serif;
+        }
+
+        .background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .background img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+            filter: brightness(0.6) blur(1px);
+        }
+
+        /* 黑色遮罩層 - 用於過場 */
+        #overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0);
+            z-index: 500;
+            pointer-events: none;
+            transition: background 1s ease;
+        }
+
+        #overlay.active {
+            background: rgba(0, 0, 0, 0.8);
+            pointer-events: all;
+        }
+
+        /* --- Logo 置中設定 --- */
+        .logo-img {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            /* transform: translateX(-50%); */
+            width: 200px;
+            z-index: 100;
+        }
+
+        /* --- 登入容器佈局 --- */
+        .login-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 190px;
+            height: 100vh;
+            width: 100%;
+            padding: 0 20px;
+        }
+
+        /* --- 3D 書本核心 --- */
+        .book-item {
+            perspective: 2000px;
+            z-index: 10;
+        }
+
+        /* .book {
+            width: 200px;
+            height: 250px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        } */
+        /* 修改原本的 .book，確保它有背面 */
+        .book {
+            width: 200px;
+            height: 250px;
+            position: relative;
+            transform-style: preserve-3d;
+            /* 稍微旋轉角度，讓書背能被看見 */
+            transform: rotateY(-20deg);
+            transition: transform 1.5s;
+        }
+
+        /* --- 封面容器 --- */
+        .hardcover_front {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: 100;
+            transform-origin: 0% 50%;
+            transform: rotateY(-20deg) translateZ(10px);
+            transition: transform 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+
+        .cover-design {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: #2E6F4A;
+            border-radius: 0 10px 10px 0;
+            box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.5);
+            border: 2px solid #2E6F4A;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            backface-visibility: hidden;
+            z-index: 2;
+        }
+
+        .cover-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: #F1F6EF;
+            border-radius: 10px 0 0 10px;
+            transform: rotateY(180deg);
+            backface-visibility: hidden;
+            box-shadow: inset 15px 0 30px rgba(0, 0, 0, 0.1);
+            border: 1px solid #d4cbb3;
+        }
+
+        .corner {
+            position: absolute;
+            width: 25px;
+            height: 25px;
+            border: 3px solid #c5a059;
+            z-index: 5;
+        }
+
+        .corner-top-right {
+            top: 0;
+            right: 0;
+            border-left: none;
+            border-bottom: none;
+            border-radius: 0 10px 0 0;
+        }
+
+        .corner-bottom-right {
+            bottom: 0;
+            right: 0;
+            border-left: none;
+            border-top: none;
+            border-radius: 0 0 10px 0;
+        }
+
+        .recipe-label {
+            background: #f4f1ea;
+            padding: 10px 20px;
+            border: 1px solid #dcd7c9;
+            box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            transform: rotate(-1deg);
+            width: 120px;
+        }
+
+        .recipe-label h2 {
+            color: #333;
+            font-size: 1.5rem;
+            border-bottom: 2px double #888;
+            margin-bottom: 5px;
+        }
+
+        .recipe-label span {
+            font-size: 0.7rem;
+            color: #888;
+            letter-spacing: 2px;
+        }
+
+        /* --- 內頁樣式 --- */
+        .page-list {
+            list-style: none;
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            transform-style: preserve-3d;
+        }
+
+        .page-list li {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: #fffef5;
+            background-image: linear-gradient(#e1d9c6 1px, transparent 1px);
+            background-size: 100% 24px;
+            border: 1px solid #ddd;
+            border-radius: 0 10px 10px 0;
+            transform-origin: 0% 50%;
+            transition: transform 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: inset 10px 0 30px rgba(0, 0, 0, 0.05);
+            padding: 24px 15px;
+            backface-visibility: hidden;
+        }
+
+        .page-list li:nth-child(1) {
+            transform: rotateY(-10deg) translateZ(6px);
+            z-index: 3;
+        }
+
+        .page-list li:nth-child(2) {
+            transform: rotateY(-15deg) translateZ(4px);
+            z-index: 2;
+        }
+
+        .page-list li:nth-child(3) {
+            transform: rotateY(-20deg) translateZ(2px);
+            z-index: 1;
+        }
+
+        .inner-content {
+            opacity: 1;
+            transition: opacity 0.5s;
+            color: #2c3e50;
+            transform-style: preserve-3d;
+        }
+
+        .photo-slot {
+            width: 100%;
+            height: 130px;
+            background: #ddd url('https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80') center/cover;
+            margin-bottom: 12px;
+            border: 4px solid #fff;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            transform: translateZ(1px) rotate(-1deg);
+        }
+
+        .hover-guide {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) translateZ(10px);
+            width: 80%;
+            color: #2E6F4A;
+            font-weight: bold;
+            font-size: 1.1rem;
+            opacity: 0;
+            transition: opacity 0.5s;
+            pointer-events: none;
+            line-height: 1.4;
+            text-shadow: 0 0 10px #fff;
+            text-align: center;
+        }
+
+        .inner-content h3 {
+            font-family: serif;
+            border-bottom: 2px solid #2E6F4A;
+            margin-bottom: 8px;
+            color: #2E6F4A;
+            display: inline-block;
+            font-size: 1.1rem;
+        }
+
+        .inner-content p {
+            font-size: 0.8rem;
+            line-height: 24px;
+            color: #555;
+            text-align: left;
+        }
+
+        /* --- Hover 效果 --- */
+        .book:hover .hardcover_front {
+            transform: rotateY(-145deg) translateZ(0);
+            z-index: 200;
+        }
+
+        .book:hover .page-list li:nth-child(1) {
+            transform: rotateY(-130deg);
+            z-index: 150;
+        }
+
+        .book:hover .page-list li:nth-child(2) {
+            transform: rotateY(-35deg);
+        }
+
+        .book:hover .inner-content {
+            opacity: 1;
+        }
+
+        .book:hover .photo-slot {
+            opacity: 0.2;
+        }
+
+        .book:hover .hover-guide {
+            opacity: 1;
+        }
+
+        .book:hover .main-text {
+            opacity: 0.3;
+        }
+
+        /* --- Active 效果 --- */
+        .book-item.active {
+            z-index: 1000;
+        }
+
+        .book-item.active .hardcover_front {
+            transform: rotateY(-180deg) !important;
+        }
+
+        .book-item.active .page-list li:nth-child(1) {
+            transform: rotateY(-178deg) !important;
+        }
+
+        .book-item.active .page-list li:nth-child(2) {
+            transform: rotateY(-174deg) !important;
+        }
+
+        .book-item.active .page-list li:nth-child(3) {
+            transform: rotateY(-4deg) !important;
+        }
+
+        .book-item.active .hover-guide {
+            opacity: 0 !important;
+        }
+
+        .book-item.active .photo-slot {
+            opacity: 1 !important;
+        }
+
+        .book-item.active .main-text {
+            opacity: 1 !important;
+        }
+
+        .copyright {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 1200px;
+            text-align: center;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 0.75rem;
+            line-height: 1.6;
+            z-index: 1001;
+        }
+
+        /* --- RWD 響應式調整 --- */
+        @media screen and (max-width: 810px) {
+            .logo-img {
+                width: 140px;
+                top: 20px;
+            }
+
+            .login-wrapper {
+                flex-direction: column;
+                /* 強制垂直排列 */
+                gap: 40px;
+                padding-top: 80px;
+            }
+
+            .book {
+                width: 160px;
+                height: 200px;
+            }
+
+            /* 移除手機版 Hover 時的水平位移，避免干擾 JS 計算 */
+            /* .book:hover {
+                transform: none;
+            } */
+        }
+
+        a {
+            color: white;
+            text-decoration: none;
+        }
+
+        /* 書背 */
+        /* 書背樣式：將它轉 90 度變成「厚度」 */
+        .book-spine {
+            position: absolute;
+            width: 20px;
+            /* 書的厚度 */
+            height: 100%;
+            left: 0;
+            top: 0;
+            background: #24583b;
+            /* 比封面深一點的綠 */
+            transform-origin: 0% 50%;
+            /* 向左轉 90 度並往回推，形成 3D 側面 */
+            transform: rotateY(-90deg);
+            border-radius: 2px 0 0 2px;
+            background: linear-gradient(to right, #1e4a32 0%, #2E6F4A 50%, #1e4a32 100%);
+        }
+
+        /* 書底 */
+        .hardcover_back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: #2E6F4A;
+            border-radius: 0 10px 10px 0;
+            transform: translateZ(0px);
+            /* 往後推 20px (書的厚度) */
+            z-index: 0;
+        }
+        
+    </style>
+</head>
+
+<body>
+    <div class="background">
+        <img src="bg.jpeg" alt="Recimo-bg">
+    </div>
+    <img src="Recimo-logo-white.svg" alt="Recimo-logo" class="logo-img">
+    <div id="overlay"></div>
+
+    <div class="login-wrapper">
+        <div class="book-item" id="btn-front">
+            <div class="book">
+                <div class="hardcover_front">
+                    <div class="cover-design">
+                        <div class="corner corner-top-right"></div>
+                        <div class="corner corner-bottom-right"></div>
+                        <div class="recipe-label">
+                            <h2>前台</h2>
+                            <span>Recipes</span>
+                        </div>
+                    </div>
+                    <div class="cover-back"></div>
+                </div>
+
+                <ul class="page-list">
+                    <li></li>
+                    <li>
+                        <div class="inner-content"
+                            style="transform: rotateY(360deg); text-align: center; height: 100%;">
+                            <div class="photo-slot"></div>
+                            <div class="hover-guide">前往 Recimo <br> 前台</div>
+                            <small class="main-text" style="font-style: italic;">CJD102-G2</small>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="inner-content">
+                            <h3>Recimo 前台</h3>
+                            <p class="main-text">Recimo收錄了許多餐點的製作過程與食譜筆記。</p>
+                            <p class="main-text" style="margin-top:10px; font-style: italic; color:#FFA527;">
+                                準備探索美味的秘密吧...</p>
+                        </div>
+                    </li>
+                </ul>
+
+                <div class="book-spine"></div>
+
+                <div class="hardcover_back">
+                </div>
+            </div>
+        </div>
+
+        <div class="book-item" id="btn-back">
+            <div class="book">
+                <div class="hardcover_front">
+                    <div class="cover-design">
+                        <div class="corner corner-top-right"></div>
+                        <div class="corner corner-bottom-right"></div>
+                        <div class="recipe-label">
+                            <h2>後台</h2>
+                            <span>Management</span>
+                        </div>
+                    </div>
+                    <div class="cover-back"></div>
+                </div>
+
+                <ul class="page-list">
+                    <li></li>
+                    <li>
+                        <div class="inner-content"
+                            style="transform: rotateY(360deg); text-align: center; height: 100%;">
+                            <div class="photo-slot" style="filter: sepia(0.5);"></div>
+                            <div class="hover-guide">前往 Recimo <br> 後台</div>
+                            <small class="main-text" style="font-style: italic;">CJD102-G2</small>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="inner-content">
+                            <h3>Recimo 後台</h3>
+                            <p class="main-text">準備好管理員帳號密碼，您將可以前往後台控管營運。</p>
+                            <p class="main-text" style="margin-top:10px; font-weight: bold; color:#FFA527;">系統安全載入中...
+                            </p>
+                        </div>
+                    </li>
+                </ul>
+
+                <div class="book-spine"></div>
+
+                <div class="hardcover_back">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <p class="copyright">
+        本網站為緯育TibaMe_前端工程師班第98期第二組學員專題成果作品，本平台僅供學習、展示之用。<br>若有抵觸有關著作權，或有第三人主張侵害智慧財產權等情事，均由學員負法律上責任，緯育公司概不負責。若有侵權疑慮，您可以私訊<a
+            href="https://www.facebook.com/TibaMe">[緯育TibaMe]</a>，後續會由專人協助處理。</p>
+
+    <script>
+        document.querySelectorAll('.book-item').forEach(item => {
+            item.addEventListener('click', function () {
+                if (this.classList.contains('active')) return;
+
+                const book = this.querySelector('.book');
+                const overlay = document.getElementById('overlay');
+                const targetUrl = this.id === 'btn-front' ?
+                    'https://tibamef2e.com/cjd102/g2/recimo/' :
+                    'https://tibamef2e.com/cjd102/g2/admin/';
+
+                // 啟動遮罩與狀態
+                overlay.classList.add('active');
+                this.classList.add('active');
+
+                // 獲取書本目前的尺寸與位置
+                const rect = book.getBoundingClientRect();
+                const viewportX = window.innerWidth / 2;
+                const viewportY = window.innerHeight / 2;
+
+                // 書脊的中心點
+                const bookCenterX = rect.left + rect.width / 2;
+                const bookCenterY = rect.top + rect.height / 2;
+
+                // 設定放大倍率
+                const isMobile = window.innerWidth <= 810;
+                const scale = isMobile ? 1.3 : 1.6;
+
+                /* 核心邏輯說明：
+                   當書本翻開 180 度時，視覺寬度會變成原來的兩倍（兩頁並列）。
+                   原本的書脊 (Axis) 是在左側。
+                   為了讓「翻開後的書」看起來在畫面中央，
+                   我們需要讓書脊位移到：中央點 - (單頁放大後的寬度 / 2)。
+                */
+                const xMove = viewportX - bookCenterX + (rect.width * scale / 2);
+                const yMove = viewportY - bookCenterY;
+
+                // 執行位移與放大
+                book.style.transform = `translate(${xMove}px, ${yMove}px) scale(${scale})`;
+
+                // 2.5秒後執行頁面淡出並跳轉
+                setTimeout(() => {
+                    document.body.style.transition = 'opacity 1s';
+                    document.body.style.opacity = '0';
+                    setTimeout(() => {
+                        window.location.href = targetUrl;
+                    }, 1000);
+                }, 2500);
+            });
+        });
+    </script>
+</body>
+
+</html>
